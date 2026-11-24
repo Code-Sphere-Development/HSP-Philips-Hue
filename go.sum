@@ -1,3 +1,5 @@
+github.com/Code-Sphere-Development/HomeSphere/sdk/go v0.0.0-20261124095033-c3ba6c461e46 h1:APXzPWBa/7x3UN7AHo1XdN9zu9fX2ywxPnEH4vDgFbk=
+github.com/Code-Sphere-Development/HomeSphere/sdk/go v0.0.0-20261124095033-c3ba6c461e46/go.mod h1:BiY0TE+oaRd+kxkVXbE8OziWjTFECD2jnRyWq3XvG7I=
 github.com/golang/protobuf v1.5.4 h1:i7eJL8qZTpSEXOPTxNKhASYpMn+8e5Q6AdndVa1dWek=
 github.com/golang/protobuf v1.5.4/go.mod h1:lnTiLA8Wa4RWRcIUkrtSVa5nRhsEGBg48fD6rSs7xps=
 github.com/google/go-cmp v0.7.0 h1:wk8382ETsv4JYUZwIsn6YpYiWiBsYLSJiTsyBybVuN8=

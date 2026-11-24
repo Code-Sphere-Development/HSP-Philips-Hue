@@ -28,7 +28,7 @@ go 1.27
 
 use .
 use <Pfad zum HomeSphere-Checkout>/sdk/go
-replace github.com/Code-Sphere-Development/HomeSphere/sdk/go v0.0.0-00010101000000-000000000000 => <Pfad zum HomeSphere-Checkout>/sdk/go
+replace github.com/Code-Sphere-Development/HomeSphere/sdk/go => <Pfad zum HomeSphere-Checkout>/sdk/go
 ```
 
 Für private Repos zusätzlich:

@@ -3,7 +3,7 @@ module github.com/Code-Sphere-Development/HSP-Philips-Hue
 go 1.27
 
 require (
-	github.com/Code-Sphere-Development/HomeSphere/sdk/go v0.0.0-00010101000000-000000000000
+	github.com/Code-Sphere-Development/HomeSphere/sdk/go v0.0.0-20261124095033-c3ba6c461e46
 	github.com/hashicorp/mdns v1.0.7
 	go.yaml.in/yaml/v3 v3.0.6
 )
