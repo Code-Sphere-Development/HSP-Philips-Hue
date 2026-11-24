@@ -1,4 +1,4 @@
-# HomeSphere-Hue: Build, Test, Check und Paketierung
+# HSP-Philips-Hue: Build, Test, Check und Paketierung
 SMARTHOME ?= smarthome
 PLATFORMS ?= linux/amd64 linux/arm64
 VERSION   := $(shell awk '/^version:/ {print $$2; exit}' plugin/plugin.yaml)

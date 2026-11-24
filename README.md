@@ -1,4 +1,4 @@
-# HomeSphere-Hue
+# HSP-Philips-Hue
 
 Philips-Hue-Plugin für HomeSphere. Es spricht direkt mit der Hue Bridge v2 (CLIP v2, ohne Cloud) und bildet Lampen,
 Steckdosen, Sensoren, Taster und Raum-Szenen ab; Zustandsänderungen kommen über den Eventstream der Bridge.

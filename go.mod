@@ -1,4 +1,4 @@
-module github.com/Code-Sphere-Development/HomeSphere-Hue
+module github.com/Code-Sphere-Development/HSP-Philips-Hue
 
 go 1.27
 
