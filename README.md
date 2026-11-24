@@ -21,7 +21,7 @@ nicht zur Datensicherung des Kerns; nach Verlust einfach neu koppeln.
 ## Entwicklung
 
 Das Plugin nutzt das Go-SDK `github.com/Code-Sphere-Development/HomeSphere/sdk/go`. `go.mod` pinnt eine
-Platzhalter-Version; lokal wird das SDK des HomeSphere-Checkouts über ein (gitignortes) `go.work` eingebunden:
+Platzhalter-Version; lokal wird das SDK des HomeSphere-Checkouts über ein (gitignoriertes) `go.work` eingebunden:
 
 ```
 go 1.27
