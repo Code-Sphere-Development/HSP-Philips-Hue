@@ -1,6 +1,6 @@
 // Command plugin-hue connects directly to a Philips Hue bridge (CLIP v2)
 // and mirrors its lights, plugs, sensors, buttons and room scenes (see
-// plugins/hue/plugin.yaml). State changes arrive over the bridge's
+// plugin/plugin.yaml). State changes arrive over the bridge's
 // eventstream; the bridge certificate is pinned to the bridge ID.
 package main
 
@@ -43,7 +43,7 @@ type handler struct {
 
 func main() { pluginsdk.Run("hue", &handler{}) }
 
-// config is the plugin configuration (plugins/hue/schema.json).
+// config is the plugin configuration (plugin/schema.json).
 type config struct {
 	BridgeHost string `json:"bridge_host"`
 }
