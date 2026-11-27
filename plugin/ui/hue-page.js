@@ -138,19 +138,19 @@ class HuePage extends HTMLElement {
     if (this.pairing && this.pairing.state === 'pairing') this.startPolling();
   }
 
+  // The overview page: the bridge and unpairing. Pairing runs in the
+  // "Gerät hinzufügen" dialog (HuePairPage); the page title comes from the app.
   render() {
     const s = this.status || {};
-    const parts = [el('style', { textContent: style }), el('h2', { textContent: tr('hue.title') })];
-    if (this.message) {
-      parts.push(el('p', { className: this.message.kind, role: this.message.kind === 'error' ? 'alert' : 'status', textContent: this.message.text }));
-    }
-    parts.push(this.statusSection(s));
-    if (s.paired) {
-      parts.push(this.unpairSection());
-    } else {
-      parts.push(this.discoverSection(), this.pairSection());
-    }
+    const parts = [el('style', { textContent: style }), ...this.messageNodes(), this.statusSection(s)];
+    if (s.paired) parts.push(this.unpairSection());
+    else parts.push(el('p', { className: 'meta', textContent: tr('hue.pair.via_dialog') }));
     this.shadowRoot.replaceChildren(...parts);
+  }
+
+  messageNodes() {
+    if (!this.message) return [];
+    return [el('p', { className: this.message.kind, role: this.message.kind === 'error' ? 'alert' : 'status', textContent: this.message.text })];
   }
 
   statusSection(s) {
@@ -300,3 +300,17 @@ class HuePage extends HTMLElement {
 }
 
 if (!customElements.get('hue-page')) customElements.define('hue-page', HuePage);
+
+/** Pairing, inside the "Gerät hinzufügen" dialog: find the bridge and pair it. */
+class HuePairPage extends HuePage {
+  render() {
+    const s = this.status || {};
+    const parts = [el('style', { textContent: style }), ...this.messageNodes()];
+    if (s.paired) parts.push(this.statusSection(s));
+    else parts.push(this.discoverSection(), this.pairSection());
+    this.shadowRoot.replaceChildren(...parts);
+  }
+}
+
+if (!customElements.get('hue-pair-page')) customElements.define('hue-pair-page', HuePairPage);
+

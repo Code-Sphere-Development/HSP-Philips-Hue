@@ -39,5 +39,6 @@
   "hue.unpair.start": "Bridge entfernen",
   "hue.unpair.warning": "Der Schlüssel wird gelöscht und alle Hue-Geräte verschwinden aus dem System. Entferne den Schlüssel auch in der Hue-App, wenn du ihn nicht mehr brauchst.",
   "hue.unpair.confirm": "Ja, entfernen",
-  "hue.unpair.cancel": "Abbrechen"
+  "hue.unpair.cancel": "Abbrechen",
+  "hue.pair.via_dialog": "Eine Bridge koppelst du unter Geräte & Dienste › Gerät hinzufügen."
 }

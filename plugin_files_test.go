@@ -62,8 +62,15 @@ func TestManifestAdminOnly(t *testing.T) {
 	if m.ID != "hue" || m.Builtin || m.Executable != "plugin-hue" || len(m.Needs) != 0 {
 		t.Errorf("manifest = %+v", m)
 	}
-	if len(m.UI.Pages) != 1 || m.UI.Pages[0].ID != "hue" || m.UI.Pages[0].Element != "hue-page" || m.UI.Pages[0].Min != "admin" {
+	// The overview and the pairing page of the "Gerät hinzufügen" dialog, both admin only.
+	if len(m.UI.Pages) != 2 || m.UI.Pages[0].ID != "hue" || m.UI.Pages[0].Element != "hue-page" ||
+		m.UI.Pages[1].ID != "pair" || m.UI.Pages[1].Element != "hue-pair-page" {
 		t.Errorf("pages = %+v", m.UI.Pages)
+	}
+	for _, p := range m.UI.Pages {
+		if p.Min != "admin" {
+			t.Errorf("page %s: min %q, want admin", p.ID, p.Min)
+		}
 	}
 	got := map[string]bool{}
 	for _, a := range m.UI.Actions {

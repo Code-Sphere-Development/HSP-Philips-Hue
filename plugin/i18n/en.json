@@ -39,5 +39,6 @@
   "hue.unpair.start": "Remove the bridge",
   "hue.unpair.warning": "The key is deleted and all Hue devices disappear from the system. Remove the key in the Hue app as well if you do not need it any more.",
   "hue.unpair.confirm": "Yes, remove",
-  "hue.unpair.cancel": "Cancel"
+  "hue.unpair.cancel": "Cancel",
+  "hue.pair.via_dialog": "Pair a bridge under Devices & services › Add device."
 }
