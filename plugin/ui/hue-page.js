@@ -55,8 +55,8 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 
-function button(label, onClick) {
-  const b = el('button', { type: 'button', textContent: label });
+function button(label, onClick, className = '') {
+  const b = el('button', { type: 'button', textContent: label, className });
   b.addEventListener('click', onClick);
   return b;
 }
@@ -76,8 +76,27 @@ const style = `
   th, td { text-align: left; padding: .35rem .6rem; border-bottom: 1px solid var(--color-border, #8883); white-space: nowrap; }
   dl { display: grid; grid-template-columns: max-content 1fr; gap: .25rem .75rem; margin: 0; }
   dd { margin: 0; }
-  label.field { display: grid; gap: .2rem; margin-block: .5rem; max-width: 28rem; }
-  input { font: inherit; }
+  label.field { display: grid; gap: .35rem; margin-block: .5rem; max-width: 28rem; }
+  /* Same look as the app's controls: the theme tokens reach into the shadow DOM. */
+  input {
+    font: inherit; padding: var(--space-2, .5rem) var(--space-3, .75rem); min-height: var(--control-height, 2.5rem); box-sizing: border-box;
+    border-radius: var(--radius-m, .625rem); border: 1px solid var(--color-border, #8884);
+    background: var(--color-surface-raised, #fff); color: var(--color-text, inherit); flex: 1 1 12rem; max-width: 22rem;
+  }
+  input:focus-visible { outline: 2px solid var(--color-accent, #0c625c); outline-offset: 1px; }
+  input:disabled { opacity: .6; }
+  button {
+    font: inherit; font-weight: 600; cursor: pointer; padding: var(--space-1, .25rem) var(--space-3, .75rem); min-height: 2rem;
+    border-radius: var(--radius-m, .625rem); border: 1px solid var(--color-border, #8884);
+    background: var(--color-surface-raised, #fff); color: var(--color-text, inherit);
+  }
+  button:hover:not(:disabled) { border-color: color-mix(in srgb, var(--color-text, #000) 30%, var(--color-border, #8884)); }
+  button:focus-visible { outline: 2px solid var(--color-accent, #0c625c); outline-offset: 2px; }
+  button:disabled { opacity: .55; cursor: default; }
+  button.primary, button.danger { min-height: var(--control-height, 2.5rem); padding-inline: var(--space-4, 1rem); border-color: transparent; }
+  button.primary { background: var(--color-accent, #0c625c); color: var(--color-accent-text, #fff); }
+  button.danger { background: var(--color-problem, #c0392b); color: #fff; }
+  button.primary:hover:not(:disabled), button.danger:hover:not(:disabled) { filter: brightness(1.06); border-color: transparent; }
 `;
 
 /** Bridges sorted by address, numerically for IPv4 (192.168.1.3 before 192.168.1.20). */
@@ -155,7 +174,7 @@ class HuePage extends HTMLElement {
 
   discoverSection() {
     const kids = [el('h3', { textContent: tr('hue.discover.title') })];
-    const btn = button(tr('hue.discover.start'), () => this.discover());
+    const btn = button(tr('hue.discover.start'), () => this.discover(), 'primary');
     btn.disabled = this.searching;
     kids.push(el('p', {}, btn));
     if (this.searching) kids.push(el('p', { role: 'status', textContent: tr('hue.discover.searching') }));
@@ -197,9 +216,10 @@ class HuePage extends HTMLElement {
     const kids = [el('h3', { textContent: tr('hue.pair.title') })];
     const input = el('input', { id: 'host', type: 'text', value: this.hostValue || '', disabled: busy, placeholder: '192.168.178.20', autocomplete: 'off' });
     input.addEventListener('input', () => { this.hostValue = input.value; });
-    const start = button(tr('hue.pair.start'), () => this.startPairing(input.value.trim()));
+    const start = button(tr('hue.pair.start'), () => this.startPairing(input.value.trim()), 'primary');
     start.disabled = busy;
-    kids.push(el('label', { className: 'field', htmlFor: 'host' }, tr('hue.pair.host'), input), el('p', {}, start));
+    // Address and start side by side (they wrap on narrow screens).
+    kids.push(el('label', { htmlFor: 'host', className: 'meta' }, tr('hue.pair.host')), el('div', { className: 'row' }, input, start));
     if (busy) {
       kids.push(el('p', { className: 'notice', role: 'status', textContent: tr('hue.pair.instruction') }),
         el('p', { role: 'timer', textContent: tr('hue.pair.countdown', { seconds: this.pairing.remaining }) }));
@@ -260,7 +280,7 @@ class HuePage extends HTMLElement {
     } else {
       kids.push(el('p', { className: 'notice', role: 'alert', textContent: tr('hue.unpair.warning') }),
         el('div', { className: 'row' },
-          button(tr('hue.unpair.confirm'), () => this.unpair()),
+          button(tr('hue.unpair.confirm'), () => this.unpair(), 'danger'),
           button(tr('hue.unpair.cancel'), () => { this.confirmUnpair = false; this.render(); })));
     }
     return el('section', {}, ...kids);
