@@ -29,6 +29,7 @@ type handler struct {
 	stop    context.CancelFunc // of the runner
 	connErr string             // why the last connection attempt failed ("certificate_mismatch" or "")
 	dataDir string
+	locale  string // system language from Welcome ("" means German)
 
 	pair pairJob
 
@@ -63,6 +64,7 @@ func parseConfig(raw json.RawMessage) (config, error) {
 }
 
 func (h *handler) Start(ctx context.Context, c *pluginsdk.Client, raw json.RawMessage) error {
+	h.locale = c.Locale()
 	return h.start(ctx, c, raw)
 }
 
@@ -76,6 +78,7 @@ func (h *handler) start(ctx context.Context, out sink, raw json.RawMessage) erro
 	}
 	h.b = newBridge(out, h, time.Now())
 	h.b.grace = h.offlineGrace
+	h.b.locale = h.locale
 	cfg, err := parseConfig(raw)
 	if err != nil {
 		out.Logf("error", "Hue plugin: %v", err)

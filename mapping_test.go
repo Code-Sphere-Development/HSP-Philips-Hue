@@ -10,7 +10,7 @@ import (
 
 func TestMapLightColor(t *testing.T) {
 	res := loadFixtures(t)
-	dev, binds, ok := mapDevice(res, "d-lamp")
+	dev, binds, ok := mapDevice(res, "d-lamp", "")
 	if !ok || dev.Name != "Stehlampe" || dev.Model != "LCT015" || dev.SuggestedArea != "Wohnzimmer" {
 		t.Fatalf("device = %+v ok=%v", dev, ok)
 	}
@@ -46,7 +46,7 @@ func TestMapLightColor(t *testing.T) {
 
 func TestMapPlugIsSwitch(t *testing.T) {
 	res := loadFixtures(t)
-	dev, binds, ok := mapDevice(res, "d-plug")
+	dev, binds, ok := mapDevice(res, "d-plug", "")
 	if !ok || !reflect.DeepEqual(capIDs(dev), []string{"d-plug.switch"}) {
 		t.Fatalf("device = %+v", dev)
 	}
@@ -61,7 +61,7 @@ func TestMapPlugIsSwitch(t *testing.T) {
 
 func TestMapSensors(t *testing.T) {
 	res := loadFixtures(t)
-	dev, binds, ok := mapDevice(res, "d-motion")
+	dev, binds, ok := mapDevice(res, "d-motion", "")
 	if !ok || !reflect.DeepEqual(capIDs(dev), []string{"d-motion.battery", "d-motion.light_level", "d-motion.motion", "d-motion.temperature"}) {
 		t.Fatalf("caps = %v", capIDs(dev))
 	}
@@ -93,12 +93,12 @@ func TestMapSensors(t *testing.T) {
 
 func TestMapDimmerButtons(t *testing.T) {
 	res := loadFixtures(t)
-	dev, _, ok := mapDevice(res, "d-dimmer")
+	dev, _, ok := mapDevice(res, "d-dimmer", "")
 	want := []string{"d-dimmer.battery", "d-dimmer.button.1", "d-dimmer.button.2", "d-dimmer.button.3", "d-dimmer.button.4"}
 	if !ok || !reflect.DeepEqual(capIDs(dev), want) {
 		t.Fatalf("caps = %v", capIDs(dev))
 	}
-	if c := capByID(t, dev, "d-dimmer.button.3"); c.Type != pluginsdk.TypeEvent || c.Name != "Button 3" {
+	if c := capByID(t, dev, "d-dimmer.button.3"); c.Type != pluginsdk.TypeEvent || c.Name != "Taste 3" {
 		t.Errorf("button = %+v", c)
 	}
 	for ev, want := range map[string]string{"short_release": "press", "long_press": "long_press", "long_release": "long_release",
@@ -119,7 +119,7 @@ func TestMapDimmerButtons(t *testing.T) {
 
 func TestScenesSelectSorted(t *testing.T) {
 	res := loadFixtures(t)
-	dev, binds, ok := mapRoom(res, "r-living")
+	dev, binds, ok := mapRoom(res, "r-living", "")
 	if !ok || dev.ExternalID != "room:r-living" || dev.Name != "Wohnzimmer" || dev.SuggestedArea != "Wohnzimmer" {
 		t.Fatalf("room device = %+v ok=%v", dev, ok)
 	}
@@ -134,18 +134,18 @@ func TestScenesSelectSorted(t *testing.T) {
 	if st := binds[0].state(res, nil); len(st) != 0 {
 		t.Errorf("no active scene: state = %v", st)
 	}
-	if _, _, ok := mapRoom(res, "r-hall"); ok {
+	if _, _, ok := mapRoom(res, "r-hall", ""); ok {
 		t.Error("a room without scenes got a device")
 	}
 }
 
 func TestHueIEEEIdentifier(t *testing.T) {
 	res := loadFixtures(t)
-	dev, _, _ := mapDevice(res, "d-lamp")
+	dev, _, _ := mapDevice(res, "d-lamp", "")
 	if !reflect.DeepEqual(dev.Identifiers, []pluginsdk.Identifier{{Kind: "ieee", Value: "001788010baabbcc"}}) {
 		t.Errorf("identifiers = %v", dev.Identifiers)
 	}
-	if _, _, ok := mapDevice(res, "d-bridge"); ok {
+	if _, _, ok := mapDevice(res, "d-bridge", ""); ok {
 		t.Error("the bridge itself is reported as a device")
 	}
 	if got := normalizeIEEE("0x00:17:88-01.0B:AA:BB:CC"); got != "001788010baabbcc" {

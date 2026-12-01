@@ -231,7 +231,7 @@ func (c *countingReader) Read(p []byte) (int, error) {
 
 func TestMapMultipleServices(t *testing.T) {
 	res := loadFixtures(t)
-	dev, binds, ok := mapDevice(res, "d-multi")
+	dev, binds, ok := mapDevice(res, "d-multi", "")
 	want := []string{"d-multi.light.1", "d-multi.light.2", "d-multi.temperature.1", "d-multi.temperature.2"}
 	if !ok || !reflect.DeepEqual(capIDs(dev), want) { // no battery: device_power has no battery_level
 		t.Fatalf("caps = %v", capIDs(dev))
@@ -254,11 +254,11 @@ func TestMapMultipleServices(t *testing.T) {
 	if st := byID["d-multi.temperature.2"].state(res, nil); st["value"] != 23.5 {
 		t.Errorf("state = %v", st)
 	}
-	if capByID(t, dev, "d-multi.light.2").Name != "Light 2" {
+	if capByID(t, dev, "d-multi.light.2").Name != "Licht 2" {
 		t.Errorf("names: %+v", dev.Capabilities)
 	}
 	// single services keep their plain keys
-	if d, _, _ := mapDevice(res, "d-lamp"); !reflect.DeepEqual(capIDs(d), []string{"d-lamp.light"}) {
+	if d, _, _ := mapDevice(res, "d-lamp", ""); !reflect.DeepEqual(capIDs(d), []string{"d-lamp.light"}) {
 		t.Errorf("lamp = %v", capIDs(d))
 	}
 }

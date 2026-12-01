@@ -154,10 +154,10 @@ func (r resources) roomOf(devID string) (id, name string) {
 	return "", ""
 }
 
-// mapDevice turns a Hue device into a core device and the bindings of its
+// mapDevice (capability names in locale) turns a Hue device into a core device and the bindings of its
 // capabilities. false: nothing to report (the bridge itself, devices
 // without a mappable service).
-func mapDevice(r resources, devID string) (pluginsdk.Device, []binding, bool) {
+func mapDevice(r resources, devID, locale string) (pluginsdk.Device, []binding, bool) {
 	d := r["device"][devID]
 	if d == nil {
 		return pluginsdk.Device{}, nil, false
@@ -214,22 +214,22 @@ func mapDevice(r resources, devID string) (pluginsdk.Device, []binding, bool) {
 			return
 		}
 		if plug {
-			add(pluginsdk.Capability{Key: "switch", Name: "Switch", Type: pluginsdk.TypeSwitch, DisplayHint: "outlet", ConfirmsState: true},
+			add(pluginsdk.Capability{Key: "switch", Name: capName(locale, "switch"), Type: pluginsdk.TypeSwitch, DisplayHint: "outlet", ConfirmsState: true},
 				binding{Kind: kindPlug, ResID: id}, n, of)
 			return
 		}
-		add(lightCapability(l), lightBinding(l, id), n, of)
+		add(lightCapability(l, locale), lightBinding(l, id), n, of)
 	})
 	each("motion", func(id string, n, of int) {
-		add(pluginsdk.Capability{Key: "motion", Name: "Motion", Type: pluginsdk.TypeBinarySensor, DisplayHint: "motion"},
+		add(pluginsdk.Capability{Key: "motion", Name: capName(locale, "motion"), Type: pluginsdk.TypeBinarySensor, DisplayHint: "motion"},
 			binding{Kind: kindMotion, ResID: id}, n, of)
 	})
 	each("temperature", func(id string, n, of int) {
-		add(pluginsdk.Capability{Key: "temperature", Name: "Temperature", Type: pluginsdk.TypeSensor, DisplayHint: "temperature",
+		add(pluginsdk.Capability{Key: "temperature", Name: capName(locale, "temperature"), Type: pluginsdk.TypeSensor, DisplayHint: "temperature",
 			Attributes: map[string]any{"unit": "°C"}}, binding{Kind: kindTemperature, ResID: id}, n, of)
 	})
 	each("light_level", func(id string, n, of int) {
-		add(pluginsdk.Capability{Key: "light_level", Name: "Illuminance", Type: pluginsdk.TypeSensor,
+		add(pluginsdk.Capability{Key: "light_level", Name: capName(locale, "light_level"), Type: pluginsdk.TypeSensor,
 			Attributes: map[string]any{"unit": "lx"}}, binding{Kind: kindLightLevel, ResID: id}, n, of)
 	})
 	var powers []string // only device_power services that report a battery level
@@ -239,7 +239,7 @@ func mapDevice(r resources, devID string) (pluginsdk.Device, []binding, bool) {
 		}
 	}
 	for i, id := range powers {
-		add(pluginsdk.Capability{Key: "battery", Name: "Battery", Type: pluginsdk.TypeSensor, DisplayHint: "battery",
+		add(pluginsdk.Capability{Key: "battery", Name: capName(locale, "battery"), Type: pluginsdk.TypeSensor, DisplayHint: "battery",
 			Attributes: map[string]any{"unit": "%"}}, binding{Kind: kindBattery, ResID: id}, i+1, len(powers))
 	}
 	for _, id := range r.services(d, "button") { // keyed by control_id, which is unique per device
@@ -248,7 +248,7 @@ func mapDevice(r resources, devID string) (pluginsdk.Device, []binding, bool) {
 			continue
 		}
 		c := int(n)
-		add(pluginsdk.Capability{Key: fmt.Sprintf("button.%d", c), Name: fmt.Sprintf("Button %d", c), Type: pluginsdk.TypeEvent,
+		add(pluginsdk.Capability{Key: fmt.Sprintf("button.%d", c), Name: fmt.Sprintf("%s %d", capName(locale, "button"), c), Type: pluginsdk.TypeEvent,
 			Attributes: map[string]any{"events": []string{pluginsdk.EventPress, pluginsdk.EventDoublePress, pluginsdk.EventLongPress, pluginsdk.EventLongRelease}}},
 			binding{Kind: kindButton, ResID: id, Control: c}, 1, 1)
 	}
@@ -273,7 +273,7 @@ func lightBinding(l map[string]any, id string) binding {
 	return b
 }
 
-func lightCapability(l map[string]any) pluginsdk.Capability {
+func lightCapability(l map[string]any, locale string) pluginsdk.Capability {
 	b := lightBinding(l, "")
 	attrs := map[string]any{}
 	var modes []string
@@ -290,7 +290,7 @@ func lightCapability(l map[string]any) pluginsdk.Capability {
 	if len(modes) > 0 {
 		attrs["color_modes"] = modes
 	}
-	c := pluginsdk.Capability{Key: "light", Name: "Light", Type: pluginsdk.TypeLight, ConfirmsState: true}
+	c := pluginsdk.Capability{Key: "light", Name: capName(locale, "light"), Type: pluginsdk.TypeLight, ConfirmsState: true}
 	if len(attrs) > 0 {
 		c.Attributes = attrs
 	}
@@ -328,7 +328,7 @@ func (r resources) sceneNames(roomID string) ([]string, map[string]string) {
 
 // mapRoom is the pseudo device of a room: one select with the room's
 // scenes. false: no such room or no scenes.
-func mapRoom(r resources, roomID string) (pluginsdk.Device, []binding, bool) {
+func mapRoom(r resources, roomID, locale string) (pluginsdk.Device, []binding, bool) {
 	room := r["room"][roomID]
 	if room == nil {
 		return pluginsdk.Device{}, nil, false
@@ -344,7 +344,7 @@ func mapRoom(r resources, roomID string) (pluginsdk.Device, []binding, bool) {
 	id := roomDeviceID(roomID)
 	capID := id + ".scene"
 	dev := pluginsdk.Device{ExternalID: id, Name: name, Manufacturer: "Signify", Model: "Hue room", SuggestedArea: name,
-		Capabilities: []pluginsdk.Capability{{ExternalID: capID, Key: "scene", Name: "Scene", Type: pluginsdk.TypeSelect,
+		Capabilities: []pluginsdk.Capability{{ExternalID: capID, Key: "scene", Name: capName(locale, "scene"), Type: pluginsdk.TypeSelect,
 			ConfirmsState: true, Attributes: map[string]any{"options": names}}}}
 	return dev, []binding{{CapID: capID, Type: pluginsdk.TypeSelect, Kind: kindScene, Room: roomID}}, true
 }

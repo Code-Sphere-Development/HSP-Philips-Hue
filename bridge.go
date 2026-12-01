@@ -58,6 +58,9 @@ type bridge struct {
 	// (a quiet reconnect must not look like an outage; zero: the default).
 	grace time.Duration
 
+	// locale is the system language for capability names ("" means German).
+	locale string
+
 	mu        sync.Mutex
 	connected bool // eventstream open and resources loaded
 	offline   bool // the devices were reported unavailable (bridge_offline)
@@ -225,9 +228,9 @@ func (b *bridge) refresh(ids map[string]bool) {
 			ok    bool
 		)
 		if roomID, isRoom := strings.CutPrefix(id, "room:"); isRoom {
-			dev, binds, ok = mapRoom(b.res, roomID)
+			dev, binds, ok = mapRoom(b.res, roomID, b.locale)
 		} else {
-			dev, binds, ok = mapDevice(b.res, id)
+			dev, binds, ok = mapDevice(b.res, id, b.locale)
 		}
 		ds := b.devs[id]
 		if !ok {
