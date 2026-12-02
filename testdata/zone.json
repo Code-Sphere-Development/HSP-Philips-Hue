@@ -1,0 +1,25 @@
+{
+ "errors": [],
+ "data": [
+  {
+   "id": "zone-1",
+   "type": "zone",
+   "metadata": {
+    "name": "Obergeschoss",
+    "archetype": "upstairs"
+   },
+   "children": [
+    {
+     "rid": "l-lamp",
+     "rtype": "light"
+    }
+   ],
+   "services": [
+    {
+     "rid": "g-zone",
+     "rtype": "grouped_light"
+    }
+   ]
+  }
+ ]
+}

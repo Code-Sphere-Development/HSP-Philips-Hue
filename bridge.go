@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -187,6 +188,9 @@ func (b *bridge) allDeviceIDs() map[string]bool {
 	for id := range b.res["room"] {
 		ids[roomDeviceID(id)] = true
 	}
+	for id := range b.res["zone"] {
+		ids[zoneDeviceID(id)] = true
+	}
 	for id := range b.devs {
 		ids[id] = true
 	}
@@ -200,16 +204,21 @@ func (b *bridge) ownerOf(typ, id string) string {
 		return id
 	case "room":
 		return roomDeviceID(id)
+	case "zone":
+		return zoneDeviceID(id)
 	case "scene":
-		if gid, gt := rid(b.res["scene"][id]["group"]); gt == "room" {
-			return roomDeviceID(gid)
+		if gid, gt := rid(b.res["scene"][id]["group"]); gt == "room" || gt == "zone" {
+			return groupDeviceID(gt, gid)
 		}
 		return ""
 	}
 	if d := b.owner[id]; d != "" {
 		return d
 	}
-	d, _ := rid(b.res[typ][id]["owner"])
+	d, ot := rid(b.res[typ][id]["owner"])
+	if ot == "room" || ot == "zone" { // grouped_light belongs to its room or zone
+		return groupDeviceID(ot, d)
+	}
 	return d
 }
 
@@ -227,8 +236,8 @@ func (b *bridge) refresh(ids map[string]bool) {
 			binds []binding
 			ok    bool
 		)
-		if roomID, isRoom := strings.CutPrefix(id, "room:"); isRoom {
-			dev, binds, ok = mapRoom(b.res, roomID, b.locale)
+		if gt, gid, isGroup := splitGroupID(id); isGroup {
+			dev, binds, ok = mapGroup(b.res, gt, gid, b.locale)
 		} else {
 			dev, binds, ok = mapDevice(b.res, id, b.locale)
 		}
@@ -384,6 +393,9 @@ func (b *bridge) report(capID string, avail pluginsdk.Availability, reason strin
 // availability of a device: bridge_offline while the eventstream is down,
 // no_response if the bridge sees the device as not connected.
 func (b *bridge) availability(ds *devState) (pluginsdk.Availability, string) {
+	if b.isBridgeDevice(ds) {
+		return pluginsdk.Available, "" // it reports the connection itself
+	}
 	if b.offline {
 		return pluginsdk.Unavailable, pluginsdk.ReasonBridgeOffline
 	}
@@ -395,6 +407,15 @@ func (b *bridge) availability(ds *devState) (pluginsdk.Availability, string) {
 		}
 	}
 	return pluginsdk.Available, ""
+}
+
+func (b *bridge) isBridgeDevice(ds *devState) bool {
+	for _, bd := range ds.bindings {
+		if bd.Kind == kindBridge {
+			return true
+		}
+	}
+	return false
 }
 
 // emit reports availability and, if available, the state of every
@@ -409,6 +430,10 @@ func (b *bridge) emit(ds *devState) {
 		}
 		if bd.Type == pluginsdk.TypeEvent {
 			b.report(bd.CapID, avail, "", nil)
+			continue
+		}
+		if bd.Kind == kindBridge {
+			b.report(bd.CapID, avail, "", map[string]any{"on": !b.offline})
 			continue
 		}
 		st := bd.state(b.res, b.memo[bd.CapID])
@@ -509,14 +534,28 @@ func (b *bridge) command(ctx context.Context, extCapID, name string, args map[st
 
 func (b *bridge) buildRequest(bd binding, name string, args map[string]any) (request, func(*cmdMemo), error) {
 	switch bd.Kind {
-	case kindPlug, kindLight:
+	case kindPlug, kindLight, kindGroup:
 		return b.lightRequest(bd, name, args)
+	case kindEffect:
+		if name != "select_option" {
+			return request{}, nil, unsupported(bd, name)
+		}
+		opt, _ := args["option"].(string)
+		values, v2 := effectValues(b.res["light"][bd.ResID])
+		if !slices.Contains(values, opt) {
+			return request{}, nil, invalid("unknown effect %q", opt)
+		}
+		body := map[string]any{"effects": map[string]any{"effect": opt}}
+		if v2 {
+			body = map[string]any{"effects_v2": map[string]any{"action": map[string]any{"effect": opt}}}
+		}
+		return request{"/resource/light/" + bd.ResID, body}, nil, nil
 	case kindScene:
 		if name != "select_option" {
 			return request{}, nil, unsupported(bd, name)
 		}
 		opt, _ := args["option"].(string)
-		_, byName := b.res.sceneNames(bd.Room)
+		_, byName := b.res.sceneNames(bd.Group, bd.Room)
 		id, ok := byName[opt]
 		if !ok {
 			return request{}, nil, invalid("unknown scene %q", opt)
@@ -527,7 +566,11 @@ func (b *bridge) buildRequest(bd binding, name string, args map[string]any) (req
 }
 
 func (b *bridge) lightRequest(bd binding, name string, args map[string]any) (request, func(*cmdMemo), error) {
-	path := "/resource/light/" + bd.ResID
+	resType := "light"
+	if bd.Kind == kindGroup {
+		resType = "grouped_light"
+	}
+	path := "/resource/" + resType + "/" + bd.ResID
 	on := func(v bool) request { return request{path, map[string]any{"on": map[string]any{"on": v}}} }
 	switch name {
 	case "turn_on":
@@ -535,7 +578,7 @@ func (b *bridge) lightRequest(bd binding, name string, args map[string]any) (req
 	case "turn_off":
 		return on(false), nil, nil
 	case "toggle":
-		cur, ok := digBool(b.res["light"][bd.ResID], "on", "on")
+		cur, ok := digBool(b.res[resType][bd.ResID], "on", "on")
 		if !ok {
 			return request{}, nil, pluginsdk.ErrUnavailable
 		}

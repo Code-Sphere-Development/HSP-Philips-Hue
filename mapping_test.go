@@ -123,6 +123,10 @@ func TestScenesSelectSorted(t *testing.T) {
 	if !ok || dev.ExternalID != "room:r-living" || dev.Name != "Wohnzimmer" || dev.SuggestedArea != "Wohnzimmer" {
 		t.Fatalf("room device = %+v ok=%v", dev, ok)
 	}
+	if !reflect.DeepEqual(capIDs(dev), []string{"room:r-living.light", "room:r-living.scene"}) {
+		t.Errorf("caps = %v", capIDs(dev))
+	}
+	binds = binds[1:] // the scene select follows the group light
 	c := capByID(t, dev, "room:r-living.scene")
 	if c.Type != pluginsdk.TypeSelect || !reflect.DeepEqual(c.Attributes["options"], []string{"Energie tanken", "Entspannen", "Konzentrieren"}) {
 		t.Errorf("select = %+v", c) // sorted by name; the zone scene is not a room scene
@@ -134,8 +138,14 @@ func TestScenesSelectSorted(t *testing.T) {
 	if st := binds[0].state(res, nil); len(st) != 0 {
 		t.Errorf("no active scene: state = %v", st)
 	}
+	// a room without scenes is only its group light
+	if d, _, ok := mapRoom(res, "r-hall", ""); !ok || !reflect.DeepEqual(capIDs(d), []string{"room:r-hall.light"}) {
+		t.Errorf("room without scenes: %v %v", capIDs(d), ok)
+	}
+	// neither scenes nor a grouped light: nothing to report
+	delete(res["grouped_light"], "g-hall")
 	if _, _, ok := mapRoom(res, "r-hall", ""); ok {
-		t.Error("a room without scenes got a device")
+		t.Error("a room without scenes and group light got a device")
 	}
 }
 
@@ -145,10 +155,101 @@ func TestHueIEEEIdentifier(t *testing.T) {
 	if !reflect.DeepEqual(dev.Identifiers, []pluginsdk.Identifier{{Kind: "ieee", Value: "001788010baabbcc"}}) {
 		t.Errorf("identifiers = %v", dev.Identifiers)
 	}
-	if _, _, ok := mapDevice(res, "d-bridge", ""); ok {
-		t.Error("the bridge itself is reported as a device")
-	}
 	if got := normalizeIEEE("0x00:17:88-01.0B:AA:BB:CC"); got != "001788010baabbcc" {
 		t.Errorf("normalizeIEEE = %q", got)
+	}
+}
+
+func TestMapBridgeConnection(t *testing.T) {
+	res := loadFixtures(t)
+	dev, binds, ok := mapDevice(res, "d-bridge", "en")
+	if !ok || !reflect.DeepEqual(capIDs(dev), []string{"d-bridge.connection"}) || binds[0].Kind != kindBridge {
+		t.Fatalf("bridge device = %+v", dev)
+	}
+	if c := capByID(t, dev, "d-bridge.connection"); c.Type != pluginsdk.TypeBinarySensor || c.DisplayHint != "connectivity" || c.Name != "Connection" {
+		t.Errorf("capability = %+v", c)
+	}
+}
+
+func TestMapContact(t *testing.T) {
+	res := loadFixtures(t)
+	dev, binds, ok := mapDevice(res, "d-door", "")
+	if !ok || !reflect.DeepEqual(capIDs(dev), []string{"d-door.battery", "d-door.contact"}) {
+		t.Fatalf("caps = %v", capIDs(dev))
+	}
+	if c := capByID(t, dev, "d-door.contact"); c.Type != pluginsdk.TypeBinarySensor || c.DisplayHint != "door" {
+		t.Errorf("capability = %+v", c)
+	}
+	var contact binding
+	for _, b := range binds {
+		if b.Kind == kindContact {
+			contact = b
+		}
+	}
+	if st := contact.state(res, nil); st["on"] != true { // no_contact: open
+		t.Errorf("open: %v", st)
+	}
+	res["contact"]["c-door"]["contact_report"] = map[string]any{"state": "contact"}
+	if st := contact.state(res, nil); st["on"] != false {
+		t.Errorf("closed: %v", st)
+	}
+	delete(res["contact"]["c-door"], "contact_report")
+	if st := contact.state(res, nil); len(st) != 0 {
+		t.Errorf("unknown: %v", st)
+	}
+}
+
+func TestMapGroupLightAndZone(t *testing.T) {
+	res := loadFixtures(t)
+	dev, binds, ok := mapGroup(res, "zone", "zone-1", "de")
+	if !ok || dev.ExternalID != "zone:zone-1" || dev.SuggestedArea != "" || !reflect.DeepEqual(capIDs(dev), []string{"zone:zone-1.light", "zone:zone-1.scene"}) {
+		t.Fatalf("zone device = %+v", dev)
+	}
+	if c := capByID(t, dev, "zone:zone-1.light"); c.Type != pluginsdk.TypeLight || c.Name != "Gruppe" {
+		t.Errorf("capability = %+v", c)
+	}
+	if st := binds[0].state(res, nil); st["on"] != true || st["brightness"] != 80.0 {
+		t.Errorf("state = %v", st)
+	}
+	room, rb, _ := mapRoom(res, "r-living", "")
+	if room.ExternalID != "room:r-living" || rb[0].Kind != kindGroup || rb[0].ResID != "g-living" {
+		t.Errorf("room = %+v %+v", room, rb)
+	}
+}
+
+func TestMapEffects(t *testing.T) {
+	res := loadFixtures(t)
+	dev, binds, _ := mapDevice(res, "d-multi", "en")
+	legacy := capByID(t, dev, "d-multi.effect.1")
+	if legacy.Type != pluginsdk.TypeSelect || !reflect.DeepEqual(legacy.Attributes["options"], []string{"no_effect", "candle", "fire"}) {
+		t.Errorf("legacy effect = %+v", legacy)
+	}
+	v2 := capByID(t, dev, "d-multi.effect.2")
+	if !reflect.DeepEqual(v2.Attributes["options"], []string{"no_effect", "candle", "prism", "unknown_fx"}) {
+		t.Errorf("v2 effect = %+v", v2)
+	}
+	labels := v2.Attributes["value_labels"].(map[string]string)
+	if labels["candle"] != "Candle" || labels["no_effect"] != "No effect" || labels["unknown_fx"] != "" {
+		t.Errorf("labels = %v", labels)
+	}
+	if de, _, _ := mapDevice(res, "d-multi", "de"); capByID(t, de, "d-multi.effect.2").Attributes["value_labels"].(map[string]string)["candle"] != "Kerze" {
+		t.Error("German label missing")
+	}
+	for _, b := range binds {
+		switch b.CapID {
+		case "d-multi.effect.1":
+			if st := b.state(res, nil); st["option"] != "no_effect" {
+				t.Errorf("legacy state = %v", st)
+			}
+		case "d-multi.effect.2":
+			if st := b.state(res, nil); st["option"] != "candle" {
+				t.Errorf("v2 state = %v", st)
+			}
+		}
+	}
+	// a light with only no_effect gets no select
+	res["light"]["l-multi-a"]["effects"] = map[string]any{"effect_values": []any{"no_effect"}}
+	if d, _, _ := mapDevice(res, "d-multi", ""); len(capIDs(d)) != 5 {
+		t.Errorf("caps = %v", capIDs(d))
 	}
 }

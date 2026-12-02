@@ -76,6 +76,19 @@
    },
    "dimming": {
     "brightness": 10.0
+   },
+   "effects": {
+    "effect_values": [
+     "no_effect",
+     "candle",
+     "fire"
+    ],
+    "status": "no_effect",
+    "status_values": [
+     "no_effect",
+     "candle",
+     "fire"
+    ]
    }
   },
   {
@@ -90,6 +103,25 @@
    },
    "dimming": {
     "brightness": 90.0
+   },
+   "effects_v2": {
+    "action": {
+     "effect_values": [
+      "no_effect",
+      "prism",
+      "candle",
+      "unknown_fx"
+     ]
+    },
+    "status": {
+     "effect": "candle",
+     "effect_values": [
+      "no_effect",
+      "prism",
+      "candle",
+      "unknown_fx"
+     ]
+    }
    }
   }
  ]

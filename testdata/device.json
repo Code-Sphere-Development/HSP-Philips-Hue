@@ -188,6 +188,34 @@
      "rtype": "zigbee_connectivity"
     }
    ]
+  },
+  {
+   "id": "d-door",
+   "type": "device",
+   "metadata": {
+    "name": "Haustür",
+    "archetype": "unknown_archetype"
+   },
+   "product_data": {
+    "model_id": "SOC001",
+    "manufacturer_name": "Signify Netherlands B.V.",
+    "product_name": "Hue secure contact sensor",
+    "product_archetype": "unknown_archetype"
+   },
+   "services": [
+    {
+     "rid": "c-door",
+     "rtype": "contact"
+    },
+    {
+     "rid": "p-door",
+     "rtype": "device_power"
+    },
+    {
+     "rid": "z-door",
+     "rtype": "zigbee_connectivity"
+    }
+   ]
   }
  ]
 }

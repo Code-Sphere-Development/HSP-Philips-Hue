@@ -44,8 +44,8 @@ func TestEventstreamUpdatesState(t *testing.T) {
 			t.Errorf("device %s not reported", id)
 		}
 	}
-	if _, ok := s.device("d-bridge"); ok {
-		t.Error("the bridge is reported as a device")
+	if _, ok := s.device("d-bridge"); !ok {
+		t.Error("the bridge is not reported (connection)")
 	}
 	if st := h.status(); st["connected"] != true || st["paired"] != true || st["bridge_id"] != fakeBridgeID {
 		t.Errorf("status = %v", st)
@@ -107,7 +107,7 @@ func TestEventstreamReconnect(t *testing.T) {
 	fb := newFakeBridge(t, fakeBridgeID)
 	h, s, _ := startPlugin(t, fb, pairedCreds(fb))
 	waitState(t, s, "d-lamp.light", func(r stateRec) bool { return r.Avail == pluginsdk.Available })
-	waitFor(t, "all devices", func() bool { return s.deviceCount() == 6 })
+	waitFor(t, "all devices", func() bool { return s.deviceCount() == 10 })
 	devices := s.deviceCount()
 	// the bridge changes while the stream is down
 	fb.mu.Lock()
@@ -232,7 +232,7 @@ func (c *countingReader) Read(p []byte) (int, error) {
 func TestMapMultipleServices(t *testing.T) {
 	res := loadFixtures(t)
 	dev, binds, ok := mapDevice(res, "d-multi", "")
-	want := []string{"d-multi.light.1", "d-multi.light.2", "d-multi.temperature.1", "d-multi.temperature.2"}
+	want := []string{"d-multi.effect.1", "d-multi.effect.2", "d-multi.light.1", "d-multi.light.2", "d-multi.temperature.1", "d-multi.temperature.2"}
 	if !ok || !reflect.DeepEqual(capIDs(dev), want) { // no battery: device_power has no battery_level
 		t.Fatalf("caps = %v", capIDs(dev))
 	}
@@ -312,7 +312,12 @@ func TestEventstreamStructureChanges(t *testing.T) {
 	fb.sendEvents("add", `{"id":"s-new","type":"scene","metadata":{"name":"Abend"},"group":{"rid":"r-living","rtype":"room"},"status":{"active":"inactive"}}`)
 	waitFor(t, "options", func() bool {
 		d, _ := s.device("room:r-living")
-		o, _ := d.Capabilities[0].Attributes["options"].([]string)
+		var o []string
+		for _, c := range d.Capabilities {
+			if c.Key == "scene" {
+				o, _ = c.Attributes["options"].([]string)
+			}
+		}
 		return len(o) == 4 && o[0] == "Abend"
 	})
 	// a device is deleted

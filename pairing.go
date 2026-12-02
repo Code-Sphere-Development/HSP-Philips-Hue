@@ -217,6 +217,15 @@ func (r apiResult) err() error {
 	return nil
 }
 
+// httpStatusError is a GET that the bridge answered with another status
+// than 200.
+type httpStatusError struct {
+	path   string
+	status int
+}
+
+func (e *httpStatusError) Error() string { return fmt.Sprintf("GET %s: HTTP %d", e.path, e.status) }
+
 // getResource loads GET /clip/v2<path>.
 func (c *hueClient) getResource(ctx context.Context, path string) ([]map[string]any, error) {
 	ctx, cancel := context.WithTimeout(ctx, httpTimeout)
@@ -231,7 +240,7 @@ func (c *hueClient) getResource(ctx context.Context, path string) ([]map[string]
 		return nil, err
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("GET %s: HTTP %d", path, resp.StatusCode)
+		return nil, &httpStatusError{path: path, status: resp.StatusCode}
 	}
 	var r apiResult
 	if err := json.Unmarshal(raw, &r); err != nil {

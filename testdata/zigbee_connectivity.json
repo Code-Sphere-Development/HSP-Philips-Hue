@@ -60,6 +60,16 @@
    },
    "status": "connected",
    "mac_address": "00:17:88:01:0D:00:00:01"
+  },
+  {
+   "id": "z-door",
+   "type": "zigbee_connectivity",
+   "owner": {
+    "rid": "d-door",
+    "rtype": "device"
+   },
+   "status": "connected",
+   "mac_address": "00:17:88:01:00:00:00:09"
   }
  ]
 }

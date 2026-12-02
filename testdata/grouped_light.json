@@ -1,0 +1,52 @@
+{
+ "errors": [],
+ "data": [
+  {
+   "id": "g-living",
+   "type": "grouped_light",
+   "owner": {
+    "rid": "r-living",
+    "rtype": "room"
+   },
+   "on": {
+    "on": true
+   },
+   "dimming": {
+    "brightness": 55.0
+   },
+   "alert": {
+    "action_values": [
+     "breathe"
+    ]
+   }
+  },
+  {
+   "id": "g-hall",
+   "type": "grouped_light",
+   "owner": {
+    "rid": "r-hall",
+    "rtype": "room"
+   },
+   "on": {
+    "on": false
+   },
+   "dimming": {
+    "brightness": 0.0
+   }
+  },
+  {
+   "id": "g-zone",
+   "type": "grouped_light",
+   "owner": {
+    "rid": "zone-1",
+    "rtype": "zone"
+   },
+   "on": {
+    "on": true
+   },
+   "dimming": {
+    "brightness": 80.0
+   }
+  }
+ ]
+}

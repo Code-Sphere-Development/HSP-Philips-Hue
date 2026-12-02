@@ -18,7 +18,11 @@ type resources map[string]map[string]map[string]any
 
 // resourceTypes are the types the plugin loads (GET /clip/v2/resource/<type>).
 var resourceTypes = []string{"device", "light", "motion", "temperature", "light_level", "button",
-	"device_power", "zigbee_connectivity", "room", "scene"}
+	"device_power", "zigbee_connectivity", "room", "scene", "bridge", "grouped_light", "contact", "zone"}
+
+// optionalTypes may be missing on a bridge (older firmware answers 404): they
+// are then treated as empty instead of failing the whole connection.
+var optionalTypes = map[string]bool{"bridge": true, "grouped_light": true, "contact": true, "zone": true}
 
 // Kinds of binding.
 const (
@@ -30,6 +34,10 @@ const (
 	kindBattery     = "battery"
 	kindButton      = "button"
 	kindScene       = "scene"
+	kindContact     = "contact"
+	kindBridge      = "bridge" // connection of the plugin to the bridge
+	kindGroup       = "group"  // grouped_light of a room or zone
+	kindEffect      = "effect"
 )
 
 // binding says where a capability's state comes from and where its commands
@@ -40,7 +48,9 @@ type binding struct {
 	Kind    string
 	ResID   string  // Hue resource id (light, motion, button, device_power …)
 	Control int     // button: control_id
-	Room    string  // scene select: room id
+	Room    string  // scene select: id of the room or zone
+	Group   string  // scene select: "room" or "zone"
+	V2      bool    // effect: effects_v2 instead of the legacy effects
 	HasCT   bool    // light: supports color temperature
 	HasXY   bool    // light: supports color
 	HasDim  bool    // light: supports brightness
@@ -120,6 +130,20 @@ func normalizeIEEE(mac string) string {
 }
 
 func roomDeviceID(roomID string) string { return "room:" + roomID }
+func zoneDeviceID(zoneID string) string { return "zone:" + zoneID }
+
+// groupDeviceID is the id of the pseudo device of a room or zone.
+func groupDeviceID(typ, id string) string { return typ + ":" + id }
+
+// splitGroupID reverses groupDeviceID for room: and zone: ids.
+func splitGroupID(devID string) (typ, id string, ok bool) {
+	for _, t := range []string{"room", "zone"} {
+		if rest, found := strings.CutPrefix(devID, t+":"); found {
+			return t, rest, true
+		}
+	}
+	return "", "", false
+}
 
 // --- device mapping ----------------------------------------------------------
 
@@ -219,6 +243,20 @@ func mapDevice(r resources, devID, locale string) (pluginsdk.Device, []binding, 
 			return
 		}
 		add(lightCapability(l, locale), lightBinding(l, id), n, of)
+		if values, v2 := effectValues(l); len(values) > 1 {
+			add(effectCapability(values, locale), binding{Kind: kindEffect, ResID: id, V2: v2}, n, of)
+		}
+	})
+	each("bridge", func(id string, n, of int) {
+		add(pluginsdk.Capability{Key: "connection", Name: capName(locale, "connection"), Type: pluginsdk.TypeBinarySensor, DisplayHint: "connectivity"},
+			binding{Kind: kindBridge, ResID: id}, n, of)
+	})
+	each("contact", func(id string, n, of int) {
+		if r["contact"][id] == nil {
+			return
+		}
+		add(pluginsdk.Capability{Key: "contact", Name: capName(locale, "contact"), Type: pluginsdk.TypeBinarySensor, DisplayHint: "door"},
+			binding{Kind: kindContact, ResID: id}, n, of)
 	})
 	each("motion", func(id string, n, of int) {
 		add(pluginsdk.Capability{Key: "motion", Name: capName(locale, "motion"), Type: pluginsdk.TypeBinarySensor, DisplayHint: "motion"},
@@ -297,10 +335,10 @@ func lightCapability(l map[string]any, locale string) pluginsdk.Capability {
 	return c
 }
 
-// sceneNames returns the names of a room's scenes (rooms only, not zones),
-// sorted by name, without duplicates, and name -> scene id (the lowest id
-// of equally named scenes).
-func (r resources) sceneNames(roomID string) ([]string, map[string]string) {
+// sceneNames returns the names of a room's or zone's scenes (typ "room" or
+// "zone"), sorted by name, without duplicates, and name -> scene id (the
+// lowest id of equally named scenes).
+func (r resources) sceneNames(typ, groupID string) ([]string, map[string]string) {
 	var ids []string
 	for id := range r["scene"] {
 		ids = append(ids, id)
@@ -310,7 +348,7 @@ func (r resources) sceneNames(roomID string) ([]string, map[string]string) {
 	var names []string
 	for _, id := range ids {
 		s := r["scene"][id]
-		if gid, typ := rid(s["group"]); gid != roomID || typ != "room" {
+		if gid, t := rid(s["group"]); gid != groupID || t != typ {
 			continue
 		}
 		n := strings.TrimSpace(digStr(s, "metadata", "name"))
@@ -326,27 +364,116 @@ func (r resources) sceneNames(roomID string) ([]string, map[string]string) {
 	return names, byName
 }
 
-// mapRoom is the pseudo device of a room: one select with the room's
-// scenes. false: no such room or no scenes.
+// groupedLight returns the grouped_light service of a room or zone ("" if
+// the bridge reports none).
+func (r resources) groupedLight(group map[string]any) string {
+	for _, id := range r.services(group, "grouped_light") {
+		if r["grouped_light"][id] != nil {
+			return id
+		}
+	}
+	return ""
+}
+
+// mapRoom is mapGroup for a room.
 func mapRoom(r resources, roomID, locale string) (pluginsdk.Device, []binding, bool) {
-	room := r["room"][roomID]
-	if room == nil {
+	return mapGroup(r, "room", roomID, locale)
+}
+
+// mapGroup is the pseudo device of a room or zone: one light for the whole
+// group (grouped_light: on and brightness) and one select with its scenes.
+// The ids "room:<id>" and capability keys "scene" are what earlier versions
+// reported, so existing devices stay the same. false: no such group, or
+// neither scenes nor a grouped light.
+func mapGroup(r resources, typ, groupID, locale string) (pluginsdk.Device, []binding, bool) {
+	group := r[typ][groupID]
+	if group == nil {
 		return pluginsdk.Device{}, nil, false
 	}
-	names, _ := r.sceneNames(roomID)
-	if len(names) == 0 {
+	names, _ := r.sceneNames(typ, groupID)
+	gl := r.groupedLight(group)
+	if len(names) == 0 && gl == "" {
 		return pluginsdk.Device{}, nil, false
 	}
-	name := strings.TrimSpace(digStr(room, "metadata", "name"))
+	name := strings.TrimSpace(digStr(group, "metadata", "name"))
 	if name == "" {
-		name = roomID
+		name = groupID
 	}
-	id := roomDeviceID(roomID)
-	capID := id + ".scene"
-	dev := pluginsdk.Device{ExternalID: id, Name: name, Manufacturer: "Signify", Model: "Hue room", SuggestedArea: name,
-		Capabilities: []pluginsdk.Capability{{ExternalID: capID, Key: "scene", Name: capName(locale, "scene"), Type: pluginsdk.TypeSelect,
-			ConfirmsState: true, Attributes: map[string]any{"options": names}}}}
-	return dev, []binding{{CapID: capID, Type: pluginsdk.TypeSelect, Kind: kindScene, Room: roomID}}, true
+	id := groupDeviceID(typ, groupID)
+	model := "Hue room"
+	if typ == "zone" {
+		model = "Hue zone"
+	}
+	dev := pluginsdk.Device{ExternalID: id, Name: name, Manufacturer: "Signify", Model: model}
+	if typ == "room" {
+		dev.SuggestedArea = name // a zone is no area of the home
+	}
+	var binds []binding
+	if gl != "" {
+		capID := id + ".light"
+		hasDim := r["grouped_light"][gl]["dimming"] != nil
+		dev.Capabilities = append(dev.Capabilities, pluginsdk.Capability{ExternalID: capID, Key: "light", Name: capName(locale, "group"),
+			Type: pluginsdk.TypeLight, ConfirmsState: true})
+		binds = append(binds, binding{CapID: capID, Type: pluginsdk.TypeLight, Kind: kindGroup, ResID: gl, HasDim: hasDim})
+	}
+	if len(names) > 0 {
+		capID := id + ".scene"
+		dev.Capabilities = append(dev.Capabilities, pluginsdk.Capability{ExternalID: capID, Key: "scene", Name: capName(locale, "scene"), Type: pluginsdk.TypeSelect,
+			ConfirmsState: true, Attributes: map[string]any{"options": names}})
+		binds = append(binds, binding{CapID: capID, Type: pluginsdk.TypeSelect, Kind: kindScene, Room: groupID, Group: typ})
+	}
+	return dev, binds, true
+}
+
+// --- effects ---------------------------------------------------------------------
+
+// effectValues lists the effects a light offers (effects_v2 first, then the
+// legacy effects); no_effect comes first, the rest sorted. v2 says which API
+// the values belong to.
+func effectValues(l map[string]any) (values []string, v2 bool) {
+	raw, _ := dig(l, "effects_v2", "action", "effect_values").([]any)
+	v2 = raw != nil
+	if !v2 {
+		raw, _ = dig(l, "effects", "effect_values").([]any)
+	}
+	seen := map[string]bool{}
+	var rest []string
+	for _, v := range raw {
+		if e, _ := v.(string); e != "" && !seen[e] {
+			seen[e] = true
+			if e != "no_effect" {
+				rest = append(rest, e)
+			}
+		}
+	}
+	if len(rest) == 0 {
+		return nil, v2
+	}
+	sort.Strings(rest)
+	return append([]string{"no_effect"}, rest...), v2
+}
+
+var effectLabelsDE = map[string]string{"no_effect": "Kein Effekt", "candle": "Kerze", "fire": "Feuer", "prism": "Prisma", "sparkle": "Funkeln",
+	"opal": "Opal", "glisten": "Glitzern", "underwater": "Unterwasser", "cosmos": "Kosmos", "sunbeam": "Sonnenstrahl", "enchant": "Zauber",
+	"sunrise": "Sonnenaufgang", "sunset": "Sonnenuntergang"}
+
+var effectLabelsEN = map[string]string{"no_effect": "No effect", "candle": "Candle", "fire": "Fire", "prism": "Prism", "sparkle": "Sparkle",
+	"opal": "Opal", "glisten": "Glisten", "underwater": "Underwater", "cosmos": "Cosmos", "sunbeam": "Sunbeam", "enchant": "Enchant",
+	"sunrise": "Sunrise", "sunset": "Sunset"}
+
+func effectCapability(values []string, locale string) pluginsdk.Capability {
+	table := effectLabelsDE
+	if normalizeLocale(locale) == "en" {
+		table = effectLabelsEN
+	}
+	labels := map[string]string{}
+	for _, v := range values {
+		if l, ok := table[v]; ok {
+			labels[v] = l
+		}
+	}
+	return pluginsdk.Capability{Key: "effect", Name: capName(locale, "effect"), Type: pluginsdk.TypeSelect, ConfirmsState: true,
+		Attributes: map[string]any{"options": values, "value_labels": labels}}
 }
 
 // --- state mapping -------------------------------------------------------------
@@ -384,6 +511,24 @@ func (b binding) state(r resources, memo *cmdMemo) map[string]any {
 		}
 	case kindLight:
 		b.lightState(r["light"][b.ResID], memo, st)
+	case kindGroup:
+		b.lightState(r["grouped_light"][b.ResID], memo, st)
+	case kindContact:
+		switch digStr(r["contact"][b.ResID], "contact_report", "state") {
+		case "no_contact":
+			st["on"] = true // open
+		case "contact":
+			st["on"] = false
+		}
+	case kindEffect:
+		l := r["light"][b.ResID]
+		e := digStr(l, "effects", "status")
+		if b.V2 {
+			e = digStr(l, "effects_v2", "status", "effect")
+		}
+		if e != "" {
+			st["option"] = e
+		}
 	case kindMotion:
 		m := r["motion"][b.ResID]
 		if m == nil {
@@ -412,7 +557,7 @@ func (b binding) state(r resources, memo *cmdMemo) map[string]any {
 			st["value"] = f
 		}
 	case kindScene:
-		names, byName := r.sceneNames(b.Room)
+		names, byName := r.sceneNames(b.Group, b.Room)
 		for _, n := range names {
 			if a := digStr(r["scene"][byName[n]], "status", "active"); a != "" && a != "inactive" {
 				st["option"] = n

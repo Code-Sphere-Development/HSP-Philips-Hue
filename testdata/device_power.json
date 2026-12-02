@@ -35,6 +35,18 @@
    "power_state": {
     "battery_state": "normal"
    }
+  },
+  {
+   "id": "p-door",
+   "type": "device_power",
+   "owner": {
+    "rid": "d-door",
+    "rtype": "device"
+   },
+   "power_state": {
+    "battery_state": "normal",
+    "battery_level": 64
+   }
   }
  ]
 }

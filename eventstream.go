@@ -26,6 +26,10 @@ func (c *hueClient) loadAll(ctx context.Context) (resources, error) {
 	res := resources{}
 	for _, typ := range resourceTypes {
 		list, err := c.getResource(ctx, "/resource/"+typ)
+		var he *httpStatusError
+		if errors.As(err, &he) && he.status == http.StatusNotFound && optionalTypes[typ] {
+			list, err = nil, nil
+		}
 		if err != nil {
 			return nil, fmt.Errorf("loading %s: %w", typ, err)
 		}

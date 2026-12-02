@@ -1,0 +1,18 @@
+{
+ "errors": [],
+ "data": [
+  {
+   "id": "c-door",
+   "type": "contact",
+   "owner": {
+    "rid": "d-door",
+    "rtype": "device"
+   },
+   "enabled": true,
+   "contact_report": {
+    "changed": "2026-12-01T10:00:00.000Z",
+    "state": "no_contact"
+   }
+  }
+ ]
+}

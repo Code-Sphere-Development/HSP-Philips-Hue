@@ -1,0 +1,17 @@
+{
+ "errors": [],
+ "data": [
+  {
+   "id": "bridge-1",
+   "type": "bridge",
+   "owner": {
+    "rid": "d-bridge",
+    "rtype": "device"
+   },
+   "bridge_id": "001788fffe123456",
+   "time_zone": {
+    "time_zone": "Europe/Berlin"
+   }
+  }
+ ]
+}
