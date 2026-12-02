@@ -127,3 +127,63 @@ func TestPageTextsComplete(t *testing.T) {
 		}
 	}
 }
+
+// The page runs in a sandboxed iframe (allow-scripts only, opaque origin):
+// no form submit, no window.top, no fetch except the guarded text fallback,
+// texts from window.smarthome.t first, actions only via pluginAction.
+func TestPageWorksInSandbox(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("plugin", "ui", "hue-page.js"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	js := string(b)
+	for _, bad := range []string{"createElement('form'", "el('form'", "addEventListener('submit'", "window.top", "window.parent", "parent.", "XMLHttpRequest", "localStorage", "document.cookie", "/api/v1/admin/plugins/${PLUGIN_ID}/actions"} {
+		if strings.Contains(js, bad) {
+			t.Errorf("page uses %q, which does not work in the sandbox", bad)
+		}
+	}
+	if n := strings.Count(js, "fetch("); n != 1 || !strings.Contains(js, "window.origin === 'null'") {
+		t.Errorf("%d fetch calls, the only one must be the text fallback guarded against the sandbox", n)
+	}
+	if i, j := strings.Index(js, "window.smarthome.t"), strings.Index(js, "texts[key]"); i < 0 || j < 0 || i > j {
+		t.Error("window.smarthome.t must be asked before the fallback texts")
+	}
+	if !strings.Contains(js, "type: 'button'") || !strings.Contains(js, "ev.key === 'Enter'") {
+		t.Error("buttons must be type=button and Enter handled by hand")
+	}
+	if !strings.Contains(js, "window.smarthome.pluginAction(") {
+		t.Error("actions must go through window.smarthome.pluginAction")
+	}
+	declared := map[string]bool{"discover": true, "pair": true, "status": true, "unpair": true}
+	calls := regexp.MustCompile(`call\('(\w+)'`).FindAllStringSubmatch(js, -1)
+	if len(calls) == 0 {
+		t.Error("no actions called")
+	}
+	for _, c := range calls {
+		if !declared[c[1]] {
+			t.Errorf("page calls action %q, which the manifest does not declare", c[1])
+		}
+	}
+}
+
+// Both files hold exactly the keys the page and the plugin use: keys of the
+// page are found in the script, the rest must belong to the dynamic groups
+// (error codes, config fields, enum labels of the plugin).
+func TestPageTextKeysBothWays(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("plugin", "ui", "hue-page.js"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	used := map[string]bool{}
+	for _, m := range regexp.MustCompile("['`](hue\\.[A-Za-z0-9_.]*[A-Za-z0-9_])['`]").FindAllStringSubmatch(string(b), -1) {
+		used[m[1]] = true
+	}
+	for lang, tx := range readTexts(t) {
+		for k := range tx {
+			dynamic := strings.HasPrefix(k, "hue.err.") || strings.HasPrefix(k, "hue.config.") || k == "hue.title"
+			if !used[k] && !dynamic {
+				t.Errorf("%s: key %s is not used by the page", lang, k)
+			}
+		}
+	}
+}

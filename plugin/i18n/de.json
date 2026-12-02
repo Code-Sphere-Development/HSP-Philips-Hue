@@ -1,11 +1,9 @@
 {
   "hue.config.bridge_host": "Adresse der Hue-Bridge (optional; leer: die beim Koppeln gespeicherte Adresse, die per mDNS wiedergefunden wird, wenn die Bridge umzieht)",
   "hue.title": "Philips Hue",
-  "hue.loading": "Lädt …",
   "hue.error": "Fehler",
   "hue.status.title": "Bridge",
   "hue.status.not_paired": "Es ist noch keine Bridge gekoppelt.",
-  "hue.status.paired": "Gekoppelt",
   "hue.status.bridge_id": "Bridge-ID",
   "hue.status.host": "Adresse",
   "hue.status.connection": "Verbindung",

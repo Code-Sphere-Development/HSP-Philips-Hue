@@ -6,11 +6,16 @@ const PLUGIN_ID = 'hue';
 const POLL_MS = 1000;
 const PAIR_SECONDS = 30;
 
-// --- texts: the plugin's own translations come with the config schema --------
+// --- texts ---------------------------------------------------------------------
+// Inside the sandbox frame of market plugins the page has an opaque origin: it
+// cannot fetch /api and cannot submit forms. Texts therefore come from
+// window.smarthome.t (the bridge knows the plugin's translations); only
+// outside the sandbox the config-schema endpoint is the fallback.
 
 let texts = {};
 
 async function loadTexts() {
+  if (window.origin === 'null') return; // sandboxed: no fetch of /api possible
   try {
     const res = await fetch(`/api/v1/admin/plugins/${PLUGIN_ID}/config-schema`, { credentials: 'same-origin' });
     if (!res.ok) return;
@@ -22,12 +27,19 @@ async function loadTexts() {
   }
 }
 
-function tr(key, params) {
-  let msg = texts[key];
-  if (msg === undefined) {
-    const t = window.smarthome && window.smarthome.t;
-    msg = (typeof t === 'function' ? t(key) : key) || key;
+/** The text for key, or undefined if neither the bridge nor the fallback knows it. */
+function lookup(key) {
+  const t = window.smarthome && window.smarthome.t;
+  if (typeof t === 'function') {
+    const v = t(key);
+    if (typeof v === 'string' && v !== '' && v !== key) return v;
   }
+  return texts[key];
+}
+
+function tr(key, params) {
+  let msg = lookup(key);
+  if (msg === undefined) msg = key;
   if (params) msg = msg.replace(/\{(\w+)\}/g, (whole, name) => (name in params ? String(params[name]) : whole));
   return msg;
 }
@@ -42,7 +54,8 @@ function errorCode(e) {
 
 function errorText(e) {
   const code = errorCode(e);
-  if (code && texts[`hue.err.${code}`] !== undefined) return texts[`hue.err.${code}`];
+  const known = code ? lookup(`hue.err.${code}`) : undefined;
+  if (known !== undefined) return known;
   return e && e.message ? e.message : String(e);
 }
 
@@ -216,6 +229,7 @@ class HuePage extends HTMLElement {
     const kids = [el('h3', { textContent: tr('hue.pair.title') })];
     const input = el('input', { id: 'host', type: 'text', value: this.hostValue || '', disabled: busy, placeholder: '192.168.178.20', autocomplete: 'off' });
     input.addEventListener('input', () => { this.hostValue = input.value; });
+    input.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !busy) { ev.preventDefault(); this.startPairing(input.value.trim()); } });
     const start = button(tr('hue.pair.start'), () => this.startPairing(input.value.trim()), 'primary');
     start.disabled = busy;
     // Address and start side by side (they wrap on narrow screens).
