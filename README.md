@@ -95,3 +95,7 @@ git config --global url."git@github.com:".insteadOf https://github.com/
   (Standard `linux/amd64 linux/arm64`, der Release-Workflow baut zusätzlich `darwin/arm64`; Version aus `plugin/plugin.yaml`).
 
 `SMARTHOME` (Standard `smarthome`) ist das Kern-Binary, z. B. `make check SMARTHOME=<Pfad zum HomeSphere-Checkout>/bin/smarthome`.
+
+## Logo
+
+Das Logo (`plugin/ui/logo.svg`) stammt von [Simple Icons](https://simpleicons.org) (CC0). Die Marke gehört ihrem jeweiligen Inhaber; die Nutzung des Logos bedeutet keine Verbindung zum Inhaber.
