@@ -298,8 +298,25 @@ func mapDevice(r resources, devID, locale string) (pluginsdk.Device, []binding, 
 		add(pluginsdk.Capability{Key: "firmware", Name: capName(locale, "firmware"), Type: pluginsdk.TypeSensor, Diagnostic: true,
 			Attributes: map[string]any{"report_on_change": true}}, binding{Kind: kindFirmware, ResID: devID}, 1, 1)
 	}
-	sort.SliceStable(dev.Capabilities, func(i, j int) bool { return dev.Capabilities[i].ExternalID < dev.Capabilities[j].ExternalID })
-	sort.SliceStable(binds, func(i, j int) bool { return binds[i].CapID < binds[j].CapID })
+	// Diagnostic capabilities (firmware) go last: the first capability gives the
+	// device its icon, the others keep their order by ID.
+	capLess := func(a, b pluginsdk.Capability) bool {
+		if a.Diagnostic != b.Diagnostic {
+			return !a.Diagnostic
+		}
+		return a.ExternalID < b.ExternalID
+	}
+	sort.SliceStable(dev.Capabilities, func(i, j int) bool { return capLess(dev.Capabilities[i], dev.Capabilities[j]) })
+	diagnostic := map[string]bool{}
+	for _, c := range dev.Capabilities {
+		diagnostic[c.ExternalID] = c.Diagnostic
+	}
+	sort.SliceStable(binds, func(i, j int) bool {
+		if diagnostic[binds[i].CapID] != diagnostic[binds[j].CapID] {
+			return !diagnostic[binds[i].CapID]
+		}
+		return binds[i].CapID < binds[j].CapID
+	})
 	return dev, binds, true
 }
 

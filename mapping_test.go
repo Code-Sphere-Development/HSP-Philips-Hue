@@ -263,7 +263,7 @@ func TestMapFirmware(t *testing.T) {
 	res["device"]["d-lamp"]["product_data"].(map[string]any)["software_version"] = "1.88.1"
 	res["device"]["d-bridge"]["product_data"].(map[string]any)["software_version"] = "1976154040"
 	dev, binds, ok := mapDevice(res, "d-lamp", "en")
-	if !ok || !reflect.DeepEqual(capIDs(dev), []string{"d-lamp.firmware", "d-lamp.light"}) { // the light key stays
+	if !ok || !reflect.DeepEqual(capIDs(dev), []string{"d-lamp.light", "d-lamp.firmware"}) { // the light stays first
 		t.Fatalf("caps = %v", capIDs(dev))
 	}
 	c := capByID(t, dev, "d-lamp.firmware")
