@@ -38,6 +38,7 @@ const (
 	kindBridge      = "bridge" // connection of the plugin to the bridge
 	kindGroup       = "group"  // grouped_light of a room or zone
 	kindEffect      = "effect"
+	kindFirmware    = "firmware" // product_data.software_version of the device
 )
 
 // binding says where a capability's state comes from and where its commands
@@ -292,6 +293,10 @@ func mapDevice(r resources, devID, locale string) (pluginsdk.Device, []binding, 
 	}
 	if len(binds) == 0 {
 		return pluginsdk.Device{}, nil, false
+	}
+	if digStr(d, "product_data", "software_version") != "" {
+		add(pluginsdk.Capability{Key: "firmware", Name: capName(locale, "firmware"), Type: pluginsdk.TypeSensor, Diagnostic: true,
+			Attributes: map[string]any{"report_on_change": true}}, binding{Kind: kindFirmware, ResID: devID}, 1, 1)
 	}
 	sort.SliceStable(dev.Capabilities, func(i, j int) bool { return dev.Capabilities[i].ExternalID < dev.Capabilities[j].ExternalID })
 	sort.SliceStable(binds, func(i, j int) bool { return binds[i].CapID < binds[j].CapID })
@@ -551,6 +556,10 @@ func (b binding) state(r resources, memo *cmdMemo) map[string]any {
 		if f, ok := firstNum(r["light_level"][b.ResID], []string{"light", "light_level_valid"},
 			[]string{"light", "light_level"}, []string{"light", "light_level_report", "light_level"}); ok {
 			st["value"] = lux(f)
+		}
+	case kindFirmware:
+		if v := digStr(r["device"][b.ResID], "product_data", "software_version"); v != "" {
+			st["value"] = v
 		}
 	case kindBattery:
 		if f, ok := digNum(r["device_power"][b.ResID], "power_state", "battery_level"); ok {

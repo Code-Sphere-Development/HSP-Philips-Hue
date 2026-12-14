@@ -33,6 +33,7 @@ und Backoff, nicht per Polling.
 | Räume und Zonen | je ein eigenes Gerät `room:<id>` / `zone:<id>` mit **Gruppenlicht** (an/aus, Helligkeit) und **Szene** als Auswahl (Szene aktivieren) |
 | Bewegungsmelder | Bewegung, Temperatur (°C), Helligkeit (lx), Batterie (%) |
 | Taster (Dimmer, Tap, Smart Button) | Ereignis je Taste: `press` (short_release), `double_press`, `long_press`, `long_release` |
+| Alle Geräte (auch die Bridge) | zusätzlich **Firmware** als Diagnose-Sensor, sofern die Bridge eine `software_version` meldet |
 | Kontaktsensoren | Binärsensor „Kontakt“ (Darstellung Tür; an = offen) |
 | Bridge | Gerät mit Binärsensor „Verbindung“ (Darstellung Konnektivität), bleibt verfügbar und zeigt „getrennt“ |
 | Zigbee-Verbindung | je Gerät: nicht erreichbar (`zigbee_connectivity` ungleich `connected`) macht das Gerät *nicht verfügbar* |

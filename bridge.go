@@ -437,7 +437,7 @@ func (b *bridge) emit(ds *devState) {
 			continue
 		}
 		st := bd.state(b.res, b.memo[bd.CapID])
-		if hasBattery && bd.Kind != kindBattery {
+		if hasBattery && bd.Kind != kindBattery && bd.Kind != kindFirmware {
 			st["battery"] = battery
 		}
 		b.report(bd.CapID, avail, "", st)

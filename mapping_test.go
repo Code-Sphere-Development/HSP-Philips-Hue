@@ -253,3 +253,35 @@ func TestMapEffects(t *testing.T) {
 		t.Errorf("caps = %v", capIDs(d))
 	}
 }
+
+func TestMapFirmware(t *testing.T) {
+	res := loadFixtures(t)
+	// Without a software_version there is no firmware capability.
+	if dev, _, _ := mapDevice(res, "d-lamp", "en"); !reflect.DeepEqual(capIDs(dev), []string{"d-lamp.light"}) {
+		t.Fatalf("caps without firmware = %v", capIDs(dev))
+	}
+	res["device"]["d-lamp"]["product_data"].(map[string]any)["software_version"] = "1.88.1"
+	res["device"]["d-bridge"]["product_data"].(map[string]any)["software_version"] = "1976154040"
+	dev, binds, ok := mapDevice(res, "d-lamp", "en")
+	if !ok || !reflect.DeepEqual(capIDs(dev), []string{"d-lamp.firmware", "d-lamp.light"}) { // the light key stays
+		t.Fatalf("caps = %v", capIDs(dev))
+	}
+	c := capByID(t, dev, "d-lamp.firmware")
+	if c.Type != pluginsdk.TypeSensor || !c.Diagnostic || c.Name != "Firmware" || c.Attributes["report_on_change"] != true {
+		t.Errorf("firmware capability = %+v", c)
+	}
+	if de, _, _ := mapDevice(res, "d-lamp", "de"); capByID(t, de, "d-lamp.firmware").Name != "Firmware" {
+		t.Error("german name")
+	}
+	for _, b := range binds {
+		if b.CapID == "d-lamp.firmware" {
+			if st := b.state(res, nil); !reflect.DeepEqual(st, map[string]any{"value": "1.88.1"}) {
+				t.Errorf("firmware state = %v", st)
+			}
+		}
+	}
+	// the bridge device has a firmware too, next to its connection
+	if bd, _, _ := mapDevice(res, "d-bridge", "en"); !reflect.DeepEqual(capIDs(bd), []string{"d-bridge.connection", "d-bridge.firmware"}) {
+		t.Errorf("bridge caps = %v", capIDs(bd))
+	}
+}

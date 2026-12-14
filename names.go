@@ -24,13 +24,13 @@ func normalizeLocale(locale string) string {
 var nameDE = map[string]string{
 	"light": "Licht", "switch": "Steckdose", "motion": "Bewegung", "temperature": "Temperatur",
 	"light_level": "Helligkeit", "battery": "Batterie", "button": "Taste", "scene": "Szene",
-	"contact": "Kontakt", "connection": "Verbindung", "group": "Gruppe", "effect": "Effekt",
+	"contact": "Kontakt", "connection": "Verbindung", "group": "Gruppe", "effect": "Effekt", "firmware": "Firmware",
 }
 
 var nameEN = map[string]string{
 	"light": "Light", "switch": "Outlet", "motion": "Motion", "temperature": "Temperature",
 	"light_level": "Illuminance", "battery": "Battery", "button": "Button", "scene": "Scene",
-	"contact": "Contact", "connection": "Connection", "group": "Group", "effect": "Effect",
+	"contact": "Contact", "connection": "Connection", "group": "Group", "effect": "Effect", "firmware": "Firmware",
 }
 
 // capName is the name of the capability with the base key in the locale
